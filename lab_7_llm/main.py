@@ -55,6 +55,21 @@ class RawDataPreprocessor(AbstractRawDataPreprocessor):
         Returns:
             dict: Dataset key properties
         """
+        data = self._raw_data.copy()
+
+        clean_data = data.replace("", pd.NA).dropna()
+        empty_rows = len(data) - len(clean_data)
+
+        lengths = clean_data["ru"].str.len()
+
+        return {
+            "dataset_number_of_samples": len(data),
+            "dataset_columns": len(data.columns),
+            "dataset_duplicates": int(data.duplicated().sum()),
+            "dataset_empty_rows": empty_rows,
+            "dataset_sample_min_len": int(lengths.min()),
+            "dataset_sample_max_len": int(lengths.max())
+        }
 
     @report_time
     def transform(self) -> None:

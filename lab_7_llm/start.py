@@ -24,6 +24,9 @@ def main() -> None:
 
     preprocessor = RawDataPreprocessor(importer.raw_data)
     preprocessor.transform()
+    
+    properties = preprocessor.analyze()
+    print(properties)
 
     dataset = TaskDataset(preprocessor.data.iloc[:100])
 
