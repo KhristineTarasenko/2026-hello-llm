@@ -37,7 +37,16 @@ def main() -> None:
         batch_size=GLOBAL_BATCH_SIZE_TEST,
         device=DEVICE
     )
-    result = True
+    result = pipeline.infer_sample(dataset[0])
+    print(result)
+
+    predictions = pipeline.infer_dataset()
+    print(predictions)
+
+    predictions_path = current_path / "dist" / "predictions.csv"
+    predictions_path.parent.mkdir(parents=True, exist_ok=True)
+    predictions.to_csv(predictions_path, index=False)
+    
     assert result is not None, "Demo does not work correctly"
 
 

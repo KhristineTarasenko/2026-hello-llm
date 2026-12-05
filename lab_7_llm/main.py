@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 from datasets import load_dataset
 from pandas import DataFrame
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, DataLoader
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 from core_utils.llm.llm_pipeline import AbstractLLMPipeline
@@ -173,7 +173,11 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             str | None: A prediction
         """
+        if self._model is None:
+            return None
 
+        return self._infer_batch([sample])[0]
+    
     @report_time
     def infer_dataset(self) -> pd.DataFrame:
         """
@@ -182,7 +186,24 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             pd.DataFrame: Data with predictions
         """
+        dataloader = DataLoader(
+            self._dataset, batch_size=self._batch_size
+        )
 
+        targets = []
+        predictions = []
+
+        for sources, batch_targets in dataloader:
+            sample_batch = list(zip(sources, batch_targets))
+
+            predictions.extend(self._infer_batch(sample_batch))
+            targets.extend(batch_targets)
+
+        return pd.DataFrame({
+            "target": targets,
+            "predictions": predictions
+        })
+    
     @torch.no_grad()
     def _infer_batch(self, sample_batch: Sequence[tuple[str, ...]]) -> list[str]:
         """
@@ -194,7 +215,24 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             list[str]: Model predictions as strings
         """
+        sources = [sample[0] for sample in sample_batch]
 
+        inputs = self._tokenizer(
+            sources,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=self._max_length
+        ).to(self._device)
+
+        outputs = self._model.generate(
+            **inputs,
+            max_length=self._max_length
+        )
+
+        return self._tokenizer.batch_decode(
+            outputs, skip_special_tokens=True
+        )
 
 class TaskEvaluator(AbstractTaskEvaluator):
     """
