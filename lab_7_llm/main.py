@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 from datasets import load_dataset
 from pandas import DataFrame
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 from core_utils.llm.llm_pipeline import AbstractLLMPipeline
@@ -177,7 +177,7 @@ class LLMPipeline(AbstractLLMPipeline):
             return None
 
         return self._infer_batch([sample])[0]
-    
+
     @report_time
     def infer_dataset(self) -> pd.DataFrame:
         """
@@ -203,7 +203,7 @@ class LLMPipeline(AbstractLLMPipeline):
             "target": targets,
             "predictions": predictions
         })
-    
+
     @torch.no_grad()
     def _infer_batch(self, sample_batch: Sequence[tuple[str, ...]]) -> list[str]:
         """
@@ -230,9 +230,11 @@ class LLMPipeline(AbstractLLMPipeline):
             max_length=self._max_length
         )
 
-        return self._tokenizer.batch_decode(
+        predictions: list[str] = self._tokenizer.batch_decode(
             outputs, skip_special_tokens=True
         )
+
+        return predictions
 
 class TaskEvaluator(AbstractTaskEvaluator):
     """

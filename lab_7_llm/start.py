@@ -22,9 +22,12 @@ def main() -> None:
     importer = RawDataImporter(settings.parameters.dataset)
     importer.obtain()
 
-    preprocessor = RawDataPreprocessor(importer.raw_data)
+    raw_data = importer.raw_data
+    assert raw_data is not None
+
+    preprocessor = RawDataPreprocessor(raw_data)
     preprocessor.transform()
-    
+
     properties = preprocessor.analyze()
     print(properties)
 
@@ -46,7 +49,7 @@ def main() -> None:
     predictions_path = current_path / "dist" / "predictions.csv"
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
     predictions.to_csv(predictions_path, index=False)
-    
+
     assert result is not None, "Demo does not work correctly"
 
 
