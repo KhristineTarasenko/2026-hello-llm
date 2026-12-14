@@ -206,8 +206,8 @@ class LLMPipeline(AbstractLLMPipeline):
             targets.extend(batch_targets)
 
         return pd.DataFrame({
-            "target": targets,
-            "predictions": predictions
+            ColumnNames.TARGET.value: targets,
+            ColumnNames.PREDICTION.value: predictions
         })
 
     @torch.no_grad()
@@ -243,6 +243,7 @@ class LLMPipeline(AbstractLLMPipeline):
 
         return predictions
 
+
 class TaskEvaluator(AbstractTaskEvaluator):
     """
     A class that compares prediction quality using the specified metric.
@@ -268,8 +269,8 @@ class TaskEvaluator(AbstractTaskEvaluator):
         """
         data = pd.read_csv(self._data_path)
 
-        predictions = data["predictions"].tolist()
-        references = [[target] for target in data["target"]]
+        predictions = data[ColumnNames.PREDICTION.value].tolist()
+        references = [[target] for target in data[ColumnNames.TARGET.value]]
 
         results = {}
 
