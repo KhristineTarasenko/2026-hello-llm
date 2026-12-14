@@ -12,6 +12,7 @@ from typing import Iterable, Sequence
 import pandas as pd
 import torch
 from datasets import load_dataset
+from evaluate import load
 from pandas import DataFrame
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
@@ -77,19 +78,20 @@ class RawDataPreprocessor(AbstractRawDataPreprocessor):
         Apply preprocessing transformations to the raw dataset.
         """
         data = self._raw_data.copy()
+
+        data = data.dropna()
+
         columns_to_drop = ["de", "en", "fr", "it", "nl", "pl"]
         data = data.drop(columns=columns_to_drop)
-        data = data.rename(
-            columns={
-                "ru": ColumnNames.SOURCE.value,
-                "es": ColumnNames.TARGET.value
-            }
-        )
-        data = data.dropna(subset=[ColumnNames.SOURCE.value, ColumnNames.TARGET.value])
-        data = data[data[ColumnNames.SOURCE.value].str.strip() != ""]
-        data = data[data[ColumnNames.TARGET.value].str.strip() != ""]
-        data = data.drop_duplicates(subset=[ColumnNames.SOURCE.value, ColumnNames.TARGET.value])
+
+        data = data.rename(columns={
+            "ru": ColumnNames.SOURCE.value,
+            "es": ColumnNames.TARGET.value
+        })
+
+        data = data.drop_duplicates()
         data = data.reset_index(drop=True)
+
         self._data = data
 
 
@@ -159,7 +161,11 @@ class LLMPipeline(AbstractLLMPipeline):
             device (str): The device for inference
         """
         super().__init__(model_name, dataset, max_length, batch_size, device)
-        self._model = AutoModelForSeq2SeqLM.from_pretrained(model_name).to(device)
+        self._model = AutoModelForSeq2SeqLM.from_pretrained(
+            model_name,
+            dtype=torch.float32
+        ).to(device)
+
         self._tokenizer = AutoTokenizer.from_pretrained(model_name)
 
     @report_time
@@ -230,11 +236,11 @@ class LLMPipeline(AbstractLLMPipeline):
             max_length=self._max_length
         )
 
-        predictions: list[str] = self._tokenizer.batch_decode(
-            outputs, skip_special_tokens=True
+        return self._tokenizer.batch_decode(
+            outputs,
+            skip_special_tokens=True
         )
 
-        return predictions
 
 class TaskEvaluator(AbstractTaskEvaluator):
     """
@@ -249,6 +255,7 @@ class TaskEvaluator(AbstractTaskEvaluator):
             data_path (pathlib.Path): Path to predictions
             metrics (Iterable[Metrics]): List of metrics to check
         """
+        super().__init__(data_path, metrics)
 
     def run(self) -> dict:
         """
@@ -257,3 +264,22 @@ class TaskEvaluator(AbstractTaskEvaluator):
         Returns:
             dict: A dictionary containing information about the calculated metric
         """
+        data = pd.read_csv(self._data_path)
+
+        predictions = data["predictions"].tolist()
+        references = [[target] for target in data["target"]]
+
+        results = {}
+
+        for metric in self._metrics:
+            metric_name = metric.value
+            evaluator = load(metric_name)
+
+            score = evaluator.compute(
+                predictions=predictions,
+                references=references
+            )
+
+            results[metric_name] = score[metric_name]
+
+        return results

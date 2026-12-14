@@ -8,7 +8,13 @@ from pathlib import Path
 from admin_utils.constants import DEVICE, GLOBAL_BATCH_SIZE_TEST, GLOBAL_MAX_LENGTH
 from core_utils.llm.time_decorator import report_time
 from core_utils.project.lab_settings import LabSettings
-from lab_7_llm.main import LLMPipeline, RawDataImporter, RawDataPreprocessor, TaskDataset
+from lab_7_llm.main import (
+    LLMPipeline,
+    RawDataImporter,
+    RawDataPreprocessor,
+    TaskDataset,
+    TaskEvaluator,
+)
 
 
 @report_time
@@ -49,7 +55,11 @@ def main() -> None:
     predictions_path = current_path / "dist" / "predictions.csv"
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
     predictions.to_csv(predictions_path, index=False)
-
+    evaluator = TaskEvaluator(
+        predictions_path,
+        settings.parameters.metrics
+    )
+    print(evaluator.run())
     assert result is not None, "Demo does not work correctly"
 
 
