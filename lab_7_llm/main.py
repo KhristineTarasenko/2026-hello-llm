@@ -236,11 +236,12 @@ class LLMPipeline(AbstractLLMPipeline):
             max_length=self._max_length
         )
 
-        return self._tokenizer.batch_decode(
+        predictions: list[str] = self._tokenizer.batch_decode(
             outputs,
             skip_special_tokens=True
         )
 
+        return predictions
 
 class TaskEvaluator(AbstractTaskEvaluator):
     """
@@ -255,7 +256,8 @@ class TaskEvaluator(AbstractTaskEvaluator):
             data_path (pathlib.Path): Path to predictions
             metrics (Iterable[Metrics]): List of metrics to check
         """
-        super().__init__(data_path, metrics)
+        self._data_path = data_path
+        self._metrics = metrics
 
     def run(self) -> dict:
         """
